@@ -99,3 +99,9 @@ export function useHelpers() {
         formatDate: (value) => (value ? String(value).slice(0, 10) : ''),
     };
 }
+
+// True for a three-letter code Intl can format as a currency.
+export function isFormattableCurrencyCode(code) {
+    if (typeof code !== 'string' || !/^[A-Za-z]{3}$/.test(code)) return false;
+    try { new Intl.NumberFormat('en-US', { style: 'currency', currency: code }); return true; } catch { return false; }
+}

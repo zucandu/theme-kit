@@ -37,11 +37,12 @@ const computedTo = computed(() => {
     const languagePrefix = settingsStore.languagePrefix;
 
     if (typeof props.to === 'string') {
-        // Normalize and handle string paths
-        const normalizedPath = normalizePath(props.to);
-        return props.to.startsWith(`/`)
-            ? `${languagePrefix}${normalizedPath}`
-            : `${languagePrefix}/${normalizedPath}`;
+        // `normalizePath()` already guarantees exactly one leading slash, so the prefix is
+        // concatenated as-is. Adding another `/` for a `to` that lacked one produced `//path`,
+        // which a browser reads as a PROTOCOL-RELATIVE url — `//shop-now` resolves to
+        // `http://shop-now/`, a different host — so a merchant-entered banner link without a
+        // leading slash sent the customer off the store entirely.
+        return `${languagePrefix}${normalizePath(props.to)}`;
     } else if (typeof props.to === 'object' && props.to !== null) {
         // Handle object-based routes
         if (props.to.path) {

@@ -120,6 +120,7 @@ export const useOrderStore = defineStore('order', {
         retrieveOrder: null,
 
         prefilledAddress: null,
+        giftCardQuote: null,
         checkoutDraftId: 'theme-kit-draft',
 
         checkoutShippingMethods: checkout.shipping_methods,
@@ -169,6 +170,13 @@ export const useOrderStore = defineStore('order', {
          */
         readyToCheckout: () => true,
         checkoutBlockedReason: () => '',
+        // The shipping address the checkout uses: the customer's first, as in checkoutParams.
+        checkoutShippingAddress: () => ADDRESSES[0],
+        // The figure the summary prints in the shopper's display currency. One currency here, so it is the total itself.
+        displayCheckoutTotal() { return this.checkoutParams.total; },
+        // No held payment and no gift cards offered: the two states a fixture cannot honestly produce.
+        checkoutHeld: () => false,
+        giftCardsOffered: () => false,
 
         checkoutParams(state) {
             const discount = state.checkoutSelections.discounts
@@ -189,6 +197,21 @@ export const useOrderStore = defineStore('order', {
     },
 
     actions: {
+        // The address pick is local: both addresses stay the fixture's, and nothing is sent.
+        async chooseCheckoutAddress() { return {}; },
+
+        // An app's gift claim needs an installed app, and the kit has none.
+        async claimAppGift() { return {}; },
+
+        // The cancel flows. Nothing is cancelled offline: each answers a constant so the dialog, its sending state
+        // and the order page's follow-up text can be laid out. The order itself is unchanged.
+        async cancelOrder() { return { data: {} }; },
+        async requestCancellation() { return { data: {} }; },
+        async withdrawCancellationRequest() { return { data: {} }; },
+        async cancelWithRefund() {
+            return { data: { outcome: 'requested', message: 'Offline kit: no order was cancelled and no money moved.' } };
+        },
+
         setCheckoutSelections(selections) {
             this.checkoutSelections = { ...this.checkoutSelections, ...selections };
         },

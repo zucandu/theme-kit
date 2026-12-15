@@ -38,7 +38,9 @@ test('HTTP and store agree on all four fixtures, including select axes', async (
 });
 
 test('offline payment is unavailable and discounts never go negative', () => {
-    assert.equal(usePaymentRequest().unavailable.value, true);
+    const payment = usePaymentRequest();
+    assert.match(payment.unavailable.value, /offline kit/);
+    assert.equal(payment.paymentState.value, '');
     const { planPrice, planCadence } = useSellingPlan();
     assert.equal(planPrice({ discount_type: 'percent', discount_value: '25' }, 12), 9);
     assert.equal(planPrice({ discount_type: 'fixed', discount_value: '99' }, 12), 0);
@@ -51,4 +53,61 @@ test('optional form fields, lookup references and thumbnails', () => {
     assert.equal(returnLookupOrder({ order: '#13' }), '13');
     assert.equal(returnLookupOrder({ order: '#13', verify: '1' }), '#13');
     assert.equal(thumbUrl({ src: 'photo.jpg' }, 300), '/storage/300/photo.jpg');
+});
+
+test('quantity tiers follow the cart rule: highest min_qty, sale price and zero-priced tiers excluded', async () => {
+    const { offeredTiers, activeTier, unitPriceBeforePlan, tierUnitPrice } = await import('../shim/utils/quantityTier.js');
+    const tiers = [
+        { id: 1, min_qty: 2, max_qty: null, discount_type: 2, discount_amount: 10 },
+        { id: 2, min_qty: 5, max_qty: 9, discount_type: 1, discount_amount: 3 },
+        { id: 3, min_qty: 3, max_qty: null, discount_type: 1, discount_amount: 99 },
+    ];
+    assert.equal(tierUnitPrice(10, tiers[2]), null);
+    assert.equal(offeredTiers(tiers, 10).length, 2);
+    assert.equal(activeTier(tiers, 3, 10).id, 1);
+    assert.equal(activeTier(tiers, 6, 10).id, 2);
+    assert.equal(activeTier(tiers, 10, 10).id, 1);
+    assert.equal(unitPriceBeforePlan({ price: 10, quantity_discount_status: 1, quantity_discounts: tiers }, 6), 7);
+    assert.equal(unitPriceBeforePlan({ price: 10, sale_price: 8, quantity_discount_status: 1, quantity_discounts: tiers }, 6), 8);
+});
+
+test('request flows, in-flight hold and error messages', async () => {
+    const { useCancelRefund } = await import('../shim/composables/useCancelRefund.js');
+    const { useCancelRequest } = await import('../shim/composables/useCancelRequest.js');
+    const { useEarlierOrdersLink } = await import('../shim/composables/useEarlierOrdersLink.js');
+    const { isInFlight } = await import('../shim/composables/useInFlightHold.js');
+    const { errorMessage, isCancelled } = await import('../shim/utils/errorMessage.js');
+    const { NO_IMAGE_URL } = await import('../shim/utils/imagePreview.js');
+    let reloads = 0;
+    const refund = useCancelRefund({ cancelWithRefund: async () => ({ data: { outcome: 'canceled', message: 'done' } }), reloadOrder: async () => { reloads++; } });
+    refund.open();
+    assert.equal(refund.confirming.value, true);
+    assert.equal(await refund.confirm(1), true);
+    assert.deepEqual([refund.outcome.value, refund.message.value, refund.confirming.value, reloads], ['canceled', 'done', false, 1]);
+    const refused = useCancelRequest({ requestCancel: async () => { throw { response: { data: { message: 'No.' } } }; }, withdrawRequest: async () => ({}), reloadOrder: async () => {} });
+    assert.equal(await refused.confirm(1), false);
+    assert.equal(refused.error.value, 'No.');
+    const link = useEarlierOrdersLink({ requestLink: async () => { throw { response: { status: 429 } }; } });
+    assert.equal(await link.request(), false);
+    assert.match(link.error.value, /too many/);
+    assert.equal(isInFlight({ response: { status: 503, data: { code: 'in_flight' } } }), true);
+    assert.equal(errorMessage({ code: 'ERR_CANCELED' }, s => s), null);
+    assert.equal(isCancelled({ name: 'CanceledError' }), true);
+    assert.equal(errorMessage({ isAxiosError: true }, s => s), 'Network connection failed');
+    assert.equal(thumbUrl('no-image.png', 300), NO_IMAGE_URL);
+});
+
+test('the display rate is 1 for the store currency, so a price never prints as the placeholder', async () => {
+    const server = await createServer({
+        configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+        optimizeDeps: { noDiscovery: true }, appType: 'custom',
+    });
+    try {
+        const { useSettingsStore } = await server.ssrLoadModule('/shim/stores/settings.js');
+        const store = useSettingsStore(createPinia());
+        assert.equal(store.displayRate, 1);
+        assert.equal(store.displayCurrencyDiffers, false);
+    } finally {
+        await server.close();
+    }
 });

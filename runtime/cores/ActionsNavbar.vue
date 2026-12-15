@@ -21,7 +21,7 @@ const discardQuery = computed(() => {
 </script>
 
 <template>
-    <div class="fixed top-0 left-0 w-full border-b border-gray-200/60 bg-white/80 backdrop-blur-md shadow-md dark:bg-slate-800/90 dark:border-slate-600/60 dark:shadow-slate-950/30 z-10000 h-16 flex items-center transition-colors duration-200">
+    <div class="fixed top-[var(--admin-banner-h,0px)] left-0 w-full border-b border-gray-200/60 bg-white/80 backdrop-blur-md shadow-md dark:bg-slate-800/90 dark:border-slate-600/60 dark:shadow-slate-950/30 z-10000 h-16 flex items-center transition-colors duration-200">
         <div class="container mx-auto px-4">
             <div class="flex justify-center">
                 <div class="w-full max-w-(--breakpoint-xl)">
