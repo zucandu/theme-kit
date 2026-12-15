@@ -29,6 +29,14 @@ const BY_SLUG = new Map([
     [slugOf(bookingDetails), bookingDetails.product],
 ].filter(([slug]) => slug));
 
+// Unlike slug previews, ID lists must never substitute an unrelated product.
+export function productsForIds(ids) {
+    const rows = [productDetails.product, ...BY_SLUG.values()];
+    const known = new Map(rows.flatMap(row => [row, ...(row.children ?? [])])
+        .filter(row => row.id != null).map(row => [String(row.id), row]));
+    return [...new Set(ids.map(String))].map(id => known.get(id)).filter(Boolean);
+}
+
 export function productForSlug(slug) {
     // 🚨 `undefined` is not a slug a merchant typed, it is a template that
     // read a computed without `.value`. The fallback below would render a

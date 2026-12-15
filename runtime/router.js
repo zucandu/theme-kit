@@ -19,6 +19,7 @@
  * it /account would render against an empty profile, which looks like a broken
  * theme rather than a signed-out visitor.
  */
+import { accountEntry, installedAccountPages } from './account-pages.js';
 import { createRouter, createWebHistory } from 'vue-router';
 
 const Storefront = () => import('@theme/Storefront.vue');
@@ -26,7 +27,13 @@ const Storefront = () => import('@theme/Storefront.vue');
 const page = (name) => () => import(`@theme/storefront/${name}.vue`);
 
 const addonModules = import.meta.glob('@storefront-plugins/addons/*.vue');
-const accountModules = import.meta.glob('@storefront-plugins/account/*.vue');
+const accountModules = installedAccountPages(
+    import.meta.glob('@storefront-plugins/account/*.vue'),
+    import.meta.glob('@theme/storefront/plugins/account/*.vue'),
+);
+const overview = Object.values(import.meta.glob('@theme/storefront/AccountOverview.vue'))[0];
+const subscriptions = Object.values(import.meta.glob('@theme/storefront/AccountSubscriptions.vue'))[0];
+const entry = accountEntry(overview, subscriptions);
 
 /** Mirrors the platform's file-name -> route derivation for installed addons. */
 const addonRoutes = Object.entries(addonModules).map(([filePath, component]) => {
@@ -46,6 +53,7 @@ const pluginAccountRoutes = Object.entries(accountModules).flatMap(([filePath, c
 });
 
 const accountChildren = [
+    ...entry.children,
     { path: 'profile', name: 'account_profile', component: page('AccountProfile') },
     { path: 'order/list', name: 'account_order_list', component: page('AccountOrderList') },
     { path: 'order/:ref', name: 'account_order_details', component: page('AccountOrderDetails') },
@@ -65,7 +73,7 @@ const storefrontChildRoutes = [
     {
         path: 'account',
         name: 'account',
-        redirect: { name: 'account_order_list' },
+        ...entry.parent,
         component: page('Account'),
         meta: { requiresAuth: true },
         // Built-ins first, plugin routes last — vue-router keeps insertion order

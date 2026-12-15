@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vue from '@vitejs/plugin-vue';
 import { createServer } from 'vite';
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
@@ -48,7 +49,11 @@ test('every name the theme imports from @/ is exported by the shim', { skip: !pr
     const server = await createServer({
         configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true },
         server: { middlewareMode: true, hmr: false, watch: null },
+        plugins: [vue()],
         resolve: { alias: [
+            { find: '@theme/cores', replacement: CORES },
+            { find: '@theme', replacement: themeDir },
+            { find: '@/components/themes/default/cores', replacement: CORES },
             { find: '@storefront-plugins', replacement: fileURLToPath(new URL('../runtime/plugins-stub', import.meta.url)) },
             { find: '@', replacement: SHIM },
         ] },
@@ -65,7 +70,10 @@ test('every name the theme imports from @/ is exported by the shim', { skip: !pr
     }
     try {
         for (const [mod, names] of await importedNames()) {
-            const file = ['.js', '/index.js'].map(s => join(SHIM, mod.slice(2) + s)).find(existsSync);
+            const corePrefix = '@/components/themes/default/cores/';
+            const file = mod.startsWith(corePrefix) && mod.endsWith('.vue')
+                ? join(CORES, mod.slice(corePrefix.length))
+                : ['.js', '/index.js'].map(s => join(SHIM, mod.slice(2) + s)).find(existsSync);
             if (!file) { problems.push(`${mod}: no shim module`); continue; }
             let exported;
             try { exported = await server.ssrLoadModule(file); } catch (e) { problems.push(`${mod}: does not load (${e.message})`); continue; }
@@ -90,7 +98,11 @@ test('every store member the theme and the cores read exists on the shim store',
     const server = await createServer({
         configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true },
         server: { middlewareMode: true, hmr: false, watch: null },
+        plugins: [vue()],
         resolve: { alias: [
+            { find: '@theme/cores', replacement: CORES },
+            { find: '@theme', replacement: themeDir },
+            { find: '@/components/themes/default/cores', replacement: CORES },
             { find: '@storefront-plugins', replacement: fileURLToPath(new URL('../runtime/plugins-stub', import.meta.url)) },
             { find: '@', replacement: SHIM },
         ] },

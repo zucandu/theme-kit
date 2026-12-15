@@ -26,12 +26,14 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
         const signedIn = !!localStorage.getItem(TOKEN_KEY);
         return {
             signedIn,
+            tokenVersion: 0,
             customerInfo: signedIn ? CUSTOMER : null,
             profile: signedIn ? CUSTOMER : null,
         };
     },
 
     getters: {
+        hasAccessToken: (state) => state.signedIn,
         isLoggedIn: (state) => state.signedIn,
         isGuest: (state) => !state.signedIn,
         isRegisteredCustomer: (state) => state.signedIn,
@@ -45,6 +47,7 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
     actions: {
         signIn() {
             localStorage.setItem(TOKEN_KEY, 'theme-kit-offline');
+            this.tokenVersion++;
             this.signedIn = true;
             this.customerInfo = CUSTOMER;
             this.profile = CUSTOMER;
@@ -52,9 +55,17 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
 
         clearCustomerAuth() {
             localStorage.removeItem(TOKEN_KEY);
+            this.tokenVersion++;
             this.signedIn = false;
             this.customerInfo = null;
             this.profile = null;
+        },
+
+        async signOut() { this.clearCustomerAuth(); },
+
+        // Only the demo customer is taken. This never looks up a real email.
+        async checkEmailAvailability({ email }) {
+            return !!email?.trim() && email.trim().toLowerCase() !== CUSTOMER.email.toLowerCase();
         },
 
         /** Any credentials are accepted. Login.vue then calls fetchCustomerInfo(). */
