@@ -28,6 +28,8 @@ export function contactDetailsError(field, form) {
     if (value === undefined) return '';
     if (field === 'subject' && !value) return 'Enter a subject.';
     if (field === 'order_number' && requiresOrderNumber(form.topic) && !value) return 'Enter your order number.';
-    if ([...value].length > (field === 'subject' ? 100 : 64)) return 'Shorten this field.';
-    return /[\p{Cc}]|=\?/u.test(value) ? 'Use a single line of text.' : '';
+    const name = field === 'subject' ? 'subject' : 'order number';
+    // The platform's own sentences, so a theme lays out the text a shopper really sees.
+    if ([...value].length > (field === 'subject' ? 100 : 64)) return `Keep the ${name} to ${field === 'subject' ? 100 : 64} characters or fewer.`;
+    return /[\p{Cc}]|=\?/u.test(value) ? `Enter the ${name} on one line without control characters or "=?".` : '';
 }

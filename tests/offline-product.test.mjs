@@ -45,11 +45,13 @@ test('offline payment is unavailable and discounts never go negative', () => {
     assert.equal(planPrice({ discount_type: 'percent', discount_value: '25' }, 12), 9);
     assert.equal(planPrice({ discount_type: 'fixed', discount_value: '99' }, 12), 0);
     assert.equal(planCadence({ interval_count: 3, interval_unit: 'week' }), '3 weeks');
+    assert.equal(planCadence({ interval_count: '3.5', interval_unit: 'day' }), '3 days');
 });
 
 test('optional form fields, lookup references and thumbnails', () => {
     assert.deepEqual(contactPayload({ topic: 'product', order_number: '13', subject: 'hidden' }), { topic: 'product' });
     assert.ok(contactDetailsError('order_number', { topic: 'return' }));
+    assert.equal(contactDetailsError('subject', { topic: 'other', subject: 'x'.repeat(101) }), 'Keep the subject to 100 characters or fewer.');
     assert.equal(returnLookupOrder({ order: '#13' }), '13');
     assert.equal(returnLookupOrder({ order: '#13', verify: '1' }), '#13');
     assert.equal(thumbUrl({ src: 'photo.jpg' }, 300), '/storage/300/photo.jpg');
@@ -69,6 +71,10 @@ test('quantity tiers follow the cart rule: highest min_qty, sale price and zero-
     assert.equal(activeTier(tiers, 10, 10).id, 1);
     assert.equal(unitPriceBeforePlan({ price: 10, quantity_discount_status: 1, quantity_discounts: tiers }, 6), 7);
     assert.equal(unitPriceBeforePlan({ price: 10, sale_price: 8, quantity_discount_status: 1, quantity_discounts: tiers }, 6), 8);
+    // Equal min_qty: the platform takes the lowest id, not the first listed.
+    const twins = [{ id: 9, min_qty: 5, max_qty: null, discount_type: 1, discount_amount: 1 }, { id: 4, min_qty: 5, max_qty: 10, discount_type: 1, discount_amount: 2 }];
+    assert.equal(activeTier(twins, 6, 10).id, 4);
+    assert.deepEqual(offeredTiers(twins, 10).map(t => t.id), [4, 9]);
 });
 
 test('request flows, in-flight hold and error messages', async () => {

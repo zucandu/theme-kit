@@ -3,7 +3,7 @@ import { useSellingPlan } from '../composables/useSellingPlan.js';
 // The quantity-discount tier a product page shows. A short model of the cart's rule, enough for a theme to lay out
 // the tier cards and the price at a quantity: a product on sale has no tiers; a tier applies from `min_qty` (below 1
 // reads as 1) up to `max_qty` (empty = open-ended); a tier that prices at 0 or less is ignored; of the tiers that
-// apply, the highest `min_qty` wins, and the first listed on a tie. discount_type 1 = amount off, 2 = percent off.
+// apply, the highest `min_qty` wins, and the lowest `id` on a tie (list order for rows with none). discount_type 1 = amount off, 2 = percent off.
 
 export function tierUnitPrice(price, tier) {
     const base = +price || 0, amount = +tier?.discount_amount || 0;
@@ -19,8 +19,8 @@ export const tierHasNoMax = tier => tier.max_qty === null || tier.max_qty === un
 
 const priceable = (tiers, price, salePrice) => +salePrice > 0 || !Array.isArray(tiers) ? [] : tiers
     .filter(t => (tierHasNoMax(t) || +t.max_qty >= tierMinQty(t)) && tierUnitPrice(price, t) !== null)
-    .map((t, i) => ({ t, i }))
-    .sort((a, b) => tierMinQty(a.t) - tierMinQty(b.t) || a.i - b.i)
+    .map((t, i) => ({ t, i, o: t?.id !== undefined && t?.id !== null && t?.id !== '' ? +t.id : i }))
+    .sort((a, b) => tierMinQty(a.t) - tierMinQty(b.t) || a.o - b.o || a.i - b.i)
     .map(({ t }) => t);
 
 const winnerAt = (list, qty) => {
