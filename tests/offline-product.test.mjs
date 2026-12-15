@@ -52,9 +52,19 @@ test('optional form fields, lookup references and thumbnails', () => {
     assert.deepEqual(contactPayload({ topic: 'product', order_number: '13', subject: 'hidden' }), { topic: 'product' });
     assert.ok(contactDetailsError('order_number', { topic: 'return' }));
     assert.equal(contactDetailsError('subject', { topic: 'other', subject: 'x'.repeat(101) }), 'Keep the subject to 100 characters or fewer.');
+    // The page checks every field; a long, multi-line message or name is not this helper's to refuse.
+    for (const field of ['message', 'name']) assert.equal(contactDetailsError(field, { topic: 'return', order_number: '1', name: 'N'.repeat(80), message: 'two lines\n' + 'x'.repeat(70) }), '');
     assert.equal(returnLookupOrder({ order: '#13' }), '13');
     assert.equal(returnLookupOrder({ order: '#13', verify: '1' }), '#13');
     assert.equal(thumbUrl({ src: 'photo.jpg' }, 300), '/storage/300/photo.jpg');
+});
+
+test('an untranslated upload message keeps Dropzone\'s own placeholders', async () => {
+    const { dropzoneDictionary } = await import('../shim/utils/dropzoneDictionary.js');
+    // vue-i18n answers a missing key with the key, parameters unexpanded.
+    const dict = dropzoneDictionary(key => key);
+    assert.equal(dict.dictFileTooBig, 'File is too big ({{filesize}}MiB). Max filesize: {{maxFilesize}}MiB.');
+    assert.equal(dict.dictResponseError, 'Server responded with {{statusCode}} code.');
 });
 
 test('quantity tiers follow the cart rule: highest min_qty, sale price and zero-priced tiers excluded', async () => {

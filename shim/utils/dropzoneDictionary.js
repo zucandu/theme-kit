@@ -1,15 +1,18 @@
 // Dropzone's own `{{token}}` placeholders stay out of translation keys; a translation that is empty or throws falls back to English.
-export function safeDropzoneText(resolve, fallback) {
+// A missing key comes back as the key itself, `{filesize}` unexpanded: that too falls back, or the box prints the braces.
+export function safeDropzoneText(resolve, fallback, { paramNames = [] } = {}) {
     try {
         const message = resolve();
-        return typeof message === 'string' && message.trim() ? message : fallback;
+        if (typeof message !== 'string' || !message.trim()) return fallback;
+        const bare = message.replace(/\{\{[^}]+\}\}/g, '');
+        return paramNames.some(p => bare.includes(`{${p}}`)) ? fallback : message;
     } catch {
         return fallback;
     }
 }
 
 export function dropzoneDictionary(t) {
-    const text = (key, fallback, params) => safeDropzoneText(() => t(key, params), fallback);
+    const text = (key, fallback, params) => safeDropzoneText(() => t(key, params), fallback, { paramNames: Object.keys(params ?? {}) });
     return {
         dictInvalidFileType: text("You can't upload files of this type.", "You can't upload files of this type."),
         dictFileTooBig: text('File is too big ({filesize}MiB). Max filesize: {maxFilesize}MiB.',

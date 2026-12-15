@@ -24,6 +24,8 @@ export function contactPayload(form) {
 // Local feedback for the form layout. No message is delivered.
 export function contactDetailsError(field, form) {
     if (field === 'topic') return rules.has(form.topic) ? '' : 'Choose a topic.';
+    // Only the two single-line fields are checked here; name, email and message are the server's to judge.
+    if (field !== 'subject' && field !== 'order_number') return '';
     const value = contactPayload(form)[field];
     if (value === undefined) return '';
     if (field === 'subject' && !value) return 'Enter a subject.';

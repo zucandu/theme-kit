@@ -201,7 +201,8 @@ export const useOrderStore = defineStore('order', {
         async chooseCheckoutAddress() { return {}; },
 
         // An app's gift claim needs an installed app, and the kit has none.
-        async claimAppGift() { return {}; },
+        // The platform answers a boolean (`ok === true`), so nothing here reads as a granted gift.
+        async claimAppGift() { return false; },
 
         // The cancel flows. Nothing is cancelled offline: each answers a constant so the dialog, its sending state
         // and the order page's follow-up text can be laid out. The order itself is unchanged.
