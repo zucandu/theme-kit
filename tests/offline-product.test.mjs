@@ -25,6 +25,8 @@ test('HTTP and store agree on all four fixtures, including select axes', async (
             const url = '/api/v3/storefront/product/' + slug;
             const { data } = await storefrontApi.get(url + '?attributes=compact');
             assert.equal(data.product.id, product.id);
+            const found = await store.fetchProductsByIds(['not-a-fixture', product.id, String(product.id)]);
+            assert.deepEqual(found.map(item => item.id), [product.id]);
             assert.equal((await store.retrieveProductDetails(slug)).id, product.id);
             store.setProductDetails(data.product);
             assert.equal(store.productDetails.id, product.id);
@@ -124,6 +126,37 @@ test('the display rate is 1 for the store currency, so a price never prints as t
         assert.equal(store.displayRate, 1);
         assert.equal(store.displayCurrencyDiffers, false);
     } finally {
+        await server.close();
+    }
+});
+
+test('demo sign-out clears the customer and invalidates the session version', async () => {
+    const server = await createServer({
+        configFile: false, appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null },
+        optimizeDeps: { noDiscovery: true },
+    });
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const memory = new Map();
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+        getItem: key => memory.get(key), setItem: (k, v) => memory.set(k, v), removeItem: key => memory.delete(key),
+    } });
+    try {
+        const { useAuthCustomerStore } = await server.ssrLoadModule('/shim/stores/auth/customer.js');
+        const auth = useAuthCustomerStore(createPinia());
+        assert.equal(auth.hasAccessToken, false);
+        auth.signIn();
+        assert.equal(auth.hasAccessToken, true);
+        assert.equal(await auth.checkEmailAvailability({ email: auth.profile.email }), false);
+        assert.equal(await auth.checkEmailAvailability({ email: 'offline-new@example.invalid' }), true);
+        const revision = auth.tokenVersion;
+        await auth.signOut();
+        assert.ok(auth.tokenVersion > revision);
+        assert.equal(auth.profile, null);
+        assert.equal(auth.hasAccessToken, false);
+        assert.equal(memory.has('jwt_customer'), false);
+    } finally {
+        if (saved) Object.defineProperty(globalThis, 'localStorage', saved);
+        else delete globalThis.localStorage;
         await server.close();
     }
 });

@@ -19,7 +19,7 @@ import { defineStore } from 'pinia';
 import { announce } from '../../services/announce.js';
 
 import productDetails from '../../../fixtures/product-details.json';
-import { productForSlug } from '../../services/productFixture.js';
+import { productForSlug, productsForIds } from '../../services/productFixture.js';
 import variantFixture from '../../../fixtures/product-variants.json';
 import spotlight from '../../../fixtures/product-spotlight.json';
 import reviews from '../../../fixtures/product-reviews.json';
@@ -118,6 +118,7 @@ export const useProductStore = defineStore('product', {
     },
 
     actions: {
+        async fetchProductsByIds(ids) { return productsForIds(ids); },
         setProductDetails(product) {
             this.productDetails = product;
         },

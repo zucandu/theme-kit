@@ -32,6 +32,7 @@ const DEFAULT_COUNTRY = COUNTRIES.find((c) => c.iso_code_2 === 'US') ?? COUNTRIE
 
 export const useSettingsStore = defineStore('settings', {
     state: () => ({
+        shipping: { free_shipping: null },
         currencies: CURRENCIES,
         languages: LANGUAGES,
         countries: COUNTRIES,
@@ -41,6 +42,7 @@ export const useSettingsStore = defineStore('settings', {
     }),
 
     getters: {
+        freeShippingRule: (state) => state.shipping.free_shipping,
         // What one unit of the store currency is worth in the currency the visitor picked; 1 for the store's own.
         displayRate: (s) => (s.selectedCurrency === DEFAULT_CURRENCY?.code ? 1 : (+s.currencies.find((c) => c.code === s.selectedCurrency)?.rate > 0 ? +s.currencies.find((c) => c.code === s.selectedCurrency).rate : 1)),
         displayCurrencyDiffers: (s) => !!s.selectedCurrency && s.selectedCurrency !== DEFAULT_CURRENCY?.code && s.currencies.some((c) => c.code === s.selectedCurrency),

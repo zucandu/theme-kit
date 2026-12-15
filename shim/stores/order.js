@@ -125,6 +125,8 @@ export const useOrderStore = defineStore('order', {
 
         checkoutShippingMethods: checkout.shipping_methods,
         checkoutPaymentMethods: checkout.payment_methods,
+        checkoutPaymentMethodsAll: checkout.payment_methods,
+        paymentSubmitLabel: null,
         checkoutDiscountModules: checkout.discount_modules,
 
         checkoutSelections: {
@@ -175,6 +177,8 @@ export const useOrderStore = defineStore('order', {
         // The figure the summary prints in the shopper's display currency. One currency here, so it is the total itself.
         displayCheckoutTotal() { return this.checkoutParams.total; },
         // No held payment and no gift cards offered: the two states a fixture cannot honestly produce.
+        checkoutGiftCardTotal: () => 0,
+        checkoutAmountDue() { return this.checkoutParams.total; },
         checkoutHeld: () => false,
         giftCardsOffered: () => false,
 
@@ -197,6 +201,7 @@ export const useOrderStore = defineStore('order', {
     },
 
     actions: {
+        setPaymentSubmitLabel(label) { this.paymentSubmitLabel = label ?? null; },
         // The address pick is local: both addresses stay the fixture's, and nothing is sent.
         async chooseCheckoutAddress() { return {}; },
 
