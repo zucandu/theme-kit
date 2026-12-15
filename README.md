@@ -105,6 +105,14 @@ to all four:
 The bundle and booking products are real rows on the demo store, captured like
 every other fixture — see [Refreshing the fixtures](#refreshing-the-fixtures).
 
+### Product preview coverage
+
+The same four demo products are available via the product store and direct storefront product reads. Model fit returns an empty list because these examples have no verified matches. Use the demo menu to check each product type. The booking and bundle examples support layout review only.
+
+In offline mode, the kit skips analytics, server hydration, structured-data updates and live checkout guards. Payment requests report unavailable and the gift card provider is disabled. Contact and return helpers support form previews. Test real validation, CAPTCHA, charges and order changes separately on a test store.
+
+Run the offline product checks with `node --test tests/offline-product.test.mjs`.
+
 ### Commands
 
 | Command | What it does |

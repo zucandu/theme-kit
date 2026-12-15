@@ -126,6 +126,12 @@ export function zucThemeKit({ themeDir, imageOrigins = [] }) {
                 const path = (req.url || '').split('?')[0];
                 if (!path.startsWith('/storage/') && !path.startsWith('/images/')) return next();
 
+                if (path === '/storage/theme-kit-demo-logo.svg') {
+                    res.setHeader('Content-Type', 'image/svg+xml');
+                    res.end('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="0" y="29" font-family="sans-serif" font-weight="bold" font-size="23">Theme Kit</text></svg>');
+                    return;
+                }
+
                 for (const origin of imageOrigins) {
                     try {
                         const upstream = await fetch(origin + req.url);
