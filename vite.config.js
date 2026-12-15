@@ -125,6 +125,8 @@ export default defineConfig({
             { find: '@theme/cores', replacement: fileURLToPath(new URL('./runtime/cores', import.meta.url)) },
             { find: '@theme', replacement: themeDir },
             { find: '@storefront-plugins', replacement: fileURLToPath(new URL('./runtime/plugins-stub', import.meta.url)) },
+            // Older theme imports use the absolute platform prefix for the same shared components.
+            { find: '@/components/themes/default/cores', replacement: fileURLToPath(new URL('./runtime/cores', import.meta.url)) },
             { find: '@', replacement: fileURLToPath(new URL('./shim', import.meta.url)) },
             // Ahead of dependencyAliases(), which would otherwise resolve the bare
             // 'axios' specifier to the real client in node_modules. A theme that

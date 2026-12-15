@@ -52,6 +52,8 @@ export const useCartStore = defineStore('cart', {
         subtotal: cart.subtotal,
         item_count: cart.item_count,
         loaded: true,
+        loading: false,
+        loadFailed: false,
     }),
 
     getters: {

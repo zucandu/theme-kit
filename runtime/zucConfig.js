@@ -46,7 +46,7 @@ export const defaultZucConfig = {
     disable_zoom_on_mobile: "1",
     discount_percent_off: "y",
     email_theme: "default",
-    fileuploader_store_logo: "",
+    fileuploader_store_logo: "theme-kit-demo-logo.svg",
     frontend_theme: "default",
     items_per_page: "10",
     large_image_size: "600",

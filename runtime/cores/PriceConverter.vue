@@ -26,7 +26,8 @@ const price = computed(() => productStore.finalizeProductPrice(props.product));
 
 // Compute formatted prices
 const formattedPrice = computed(() => {
-    const { decimal_digits, code, rate } = settingsStore.selectedCurrencyObject;
+    const { decimal_digits, code } = settingsStore.selectedCurrencyObject ?? {};
+    const rate = settingsStore.displayRate;
 
     // Calculate original retail price
     const retail = (price.value?.retail ?? 0) * rate * (props.qty || 1);

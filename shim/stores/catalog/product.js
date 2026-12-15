@@ -19,9 +19,7 @@ import { defineStore } from 'pinia';
 import { announce } from '../../services/announce.js';
 
 import productDetails from '../../../fixtures/product-details.json';
-import simpleDetails from '../../../fixtures/product-details-simple.json';
-import bundleDetails from '../../../fixtures/product-details-bundle.json';
-import bookingDetails from '../../../fixtures/product-details-booking.json';
+import { productForSlug } from '../../services/productFixture.js';
 import variantFixture from '../../../fixtures/product-variants.json';
 import spotlight from '../../../fixtures/product-spotlight.json';
 import reviews from '../../../fixtures/product-reviews.json';
@@ -30,32 +28,6 @@ import upSells from '../../../fixtures/product-up-sells.json';
 import adjacent from '../../../fixtures/product-adjacent.json';
 
 const CHILDREN = productDetails.product.children ?? [];
-
-/** Read off the fixture rather than hardcoded, so a recapture cannot desync it. */
-const slugOf = (fixture) => fixture.product.translations?.find((t) => t?.slug)?.slug ?? null;
-
-/**
- * Which captured product a slug answers with.
- *
- * Four products, because a theme lays each of them out differently and three of
- * the four have a whole section of the page that the others do not:
- *
- *   simple       no picker, straight to add-to-cart
- *   configurable the variant axes
- *   bundle       `bundle_groups` — the accessory radios above add-to-cart
- *   booking      the date/room/notes picker and no qty stepper
- *
- * Built from the fixtures rather than written out, so a recapture that lands on
- * a different product cannot leave a dead slug behind.
- */
-/** Values a broken template produces, never a real slug. */
-const BAD_SLUGS = ['undefined', 'null', '', 'NaN'];
-
-const BY_SLUG = new Map([
-    [slugOf(simpleDetails), simpleDetails.product],
-    [slugOf(bundleDetails), bundleDetails.product],
-    [slugOf(bookingDetails), bookingDetails.product],
-].filter(([slug]) => slug));
 
 /**
  * Size option value -> the child product it selects.
@@ -110,14 +82,11 @@ export const useProductStore = defineStore('product', {
                 : []
         ),
 
-        // The theme only ever asks for 'readonly' here (the spec table); the
-        // variant axes come through getVariants above. Gated the same way, for
-        // the same reason — a spec table is as wrong on the wrong product.
-        getAttributes: (state) => () => (
-            state.productDetails?.id === variantFixture._source_product_id
-                ? variantFixture.readonly
-                : []
-        ),
+        // Some themes call the selector with the incoming product before updating the store.
+        getAttributes: (state) => (product = state.productDetails, type = 'readonly') => {
+            if (product?.id !== variantFixture._source_product_id) return [];
+            return type === 'select' ? variantFixture.variants : variantFixture.readonly;
+        },
 
         /**
          * Which child product a variant selection resolves to.
@@ -149,6 +118,10 @@ export const useProductStore = defineStore('product', {
     },
 
     actions: {
+        setProductDetails(product) {
+            this.productDetails = product;
+        },
+
         /**
          * The slug DECIDES which of the four captured products answers.
          *
@@ -169,17 +142,8 @@ export const useProductStore = defineStore('product', {
          * useless.
          */
         async retrieveProductDetails(slug) {
-            // 🚨 `undefined` is not a slug a merchant typed, it is a template that
-            // read a computed without `.value`. The fallback below would render a
-            // product for it and the broken link would never be noticed — on a
-            // live store the same URL is a 404. Said out loud instead.
-            if (BAD_SLUGS.includes(String(slug))) {
-                console.warn(`[theme-kit] /product/${slug} — that is not a slug. A link in the theme is building its URL from an empty value.`);
-            }
-
-            const product = BY_SLUG.get(slug) ?? productDetails.product;
-
-            this.productDetails = product;
+            const product = productForSlug(slug);
+            this.setProductDetails(product);
             return product;
         },
 

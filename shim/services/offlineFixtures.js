@@ -19,6 +19,7 @@
  * inventing an outcome — the responder still resolves those empty, which is the
  * "nothing was saved" a kit should show.
  */
+import { productForSlug } from './productFixture.js';
 import spotlight from '../../fixtures/product-spotlight.json';
 import customer from '../../fixtures/customer.json';
 
@@ -101,6 +102,11 @@ const ROUTES = [
 /** The fixture answer for a GET, or null when the kit has none. */
 export function fixtureFor(url) {
     const path = String(url || '').split('?')[0];
+    // The demo catalogue has no checked model relationships.
+    if (/\/api\/v3\/storefront\/fitment\/products\/\d+\/?$/.test(path)) return { fitment: [], classes: [] };
+    const detail = path.match(/\/api\/v3\/storefront\/product\/([^/]+)\/?$/);
+    if (detail) return { product: productForSlug(detail[1]) };
+
     const match = ROUTES.find(([pattern]) => pattern.test(path));
 
     return match ? match[1]() : null;
