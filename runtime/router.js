@@ -78,6 +78,8 @@ const storefrontChildRoutes = [
     { path: 'search/result', name: 'search', component: page('SearchResult') },
     { path: 'product/:slug', name: 'product', component: page('Product') },
     { path: 'product-review-write/:slug', name: 'product_review_write', component: page('ProductReviewWrite') },
+    // The address the default theme's "Write a Review" links use.
+    { path: 'product/:slug/write-review', redirect: (to) => ({ name: 'product_review_write', params: to.params, query: to.query }) },
     { path: 'logout', name: 'logout', component: page('Logout') },
     { path: 'cart', name: 'cart', component: page('Cart') },
     { path: 'checkout', name: 'checkout', component: page('Checkout'), meta: { requiresAuth: true } },
@@ -118,6 +120,7 @@ const storefrontChildRoutes = [
     },
     { path: 'forgot-password', name: 'forgot_password', component: page('PasswordForgotten') },
     { path: 'reset-password/:token', name: 'reset_password', component: page('PasswordReset') },
+    { path: 'add-orders/:token', name: 'add_orders', component: page('AddEarlierOrders') },
     { path: 'pay/:token', name: 'pay', component: page('PaymentRequest') },
     { path: 'unsubscribe', name: 'unsubscribe', component: page('Unsubscribe') },
     { path: 'page-not-found', name: 'page_not_found', component: page('PageNotFound') },

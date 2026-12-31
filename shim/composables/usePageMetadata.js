@@ -74,17 +74,44 @@ const decodeEntities = (text) =>
         return usable ? String.fromCodePoint(code) : match;
     });
 
+/**
+ * The text of a rich-text field, for a place that prints text and not HTML: tags off, entities read (`&amp;` is `&`, T101.959).
+ * Unlike `summarise()` it adds no full stops and cuts nothing.
+ */
+export const plainText = (html) => decodeEntities(String(html ?? '')
+    .replace(/<\/(?:h[1-6]|p|li|div)\s*>|<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export function summarise(html, limit = 160) {
     // A tag becomes a space so block boundaries do not weld two sentences
     // together, then the space it leaves against punctuation is removed again.
     // Both steps mirror \Setting\MetaTag::summarise() exactly — the two halves
     // must produce the same string, or the server/client agreement check that
     // guards this feature proves nothing.
-    const withoutTags = String(html ?? '').replace(/<[^>]*>/g, ' ');
-    const text = decodeEntities(withoutTags)
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/\s+([.,;:!?])/g, '$1');
+    //
+    // A closing block element (</h1>-</h6>, </p>, </li>, </div>) ends a run of
+    // text; a run that does not already end in . ! ? : ; , … (optionally
+    // followed by a closing quote or bracket) gets a period, so a heading does
+    // not run into the paragraph after it. U+0001 marks the boundary. A <br> is
+    // a plain space (a line break inside one sentence), not a boundary.
+    const marked = String(html ?? '')
+        .replace(/\u0001/g, '')
+        .replace(/<\/(?:h[1-6]|p|li|div)\s*>/gi, '\u0001')
+        .replace(/<[^>]*>/g, ' ');
+    const pieces = decodeEntities(marked).split('\u0001');
+    const text = pieces
+        .map((piece, i) => {
+            const run = piece.replace(/\s+/g, ' ').trim();
+            if (run === '') return '';
+            // Only a run a block boundary actually ended (every piece but the last) gets the period.
+            return i < pieces.length - 1 && !/[.!?:;,\u2026]["'”’)\]]*$/.test(run) ? `${run}.` : run;
+        })
+        .filter(Boolean)
+        .join(' ')
+        // The space a tag leaves against punctuation goes, except before a decimal (" .580").
+        .replace(/\s+([.,;:!?])(?!\d)/g, '$1');
 
     if (text === '' || text.length <= limit) return text;
 
@@ -143,6 +170,23 @@ const firstNonBlank = (...candidates) => {
 };
 
 /**
+ * " – Page N" (en dash) for page two onward of a paginated listing, '' otherwise.
+ * Mirrors \App\Helpers\Setting\StorefrontSeo::pageSuffix(); the routes and the page-number rule are the canonical URL's.
+ *
+ * @param {string} pathname
+ * @param {string} search  location.search
+ * @returns {string}
+ */
+export function pageSuffix(pathname, search) {
+    const path = String(pathname ?? '').replace(/^\/+|\/+$/g, '');
+    const listing = /^(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:category\/[^/]+|manufacturer\/[^/]+|blog(?:\/listing|\/category\/[^/]+|\/author\/[^/]+)?|search-result\/[^/]+)$/i.test(path);
+    // PHP's query('page') is the last `page` value.
+    const page = new URLSearchParams(String(search ?? '')).getAll('page').pop();
+
+    return listing && page !== undefined && /^[0-9]{1,9}$/.test(page) && Number(page) > 1 ? ` – Page ${Number(page)}` : '';
+}
+
+/**
  * Apply a page's title and description, falling back the way the server does:
  * hand-written metadata, then the page's own content, then its name.
  *
@@ -153,10 +197,15 @@ const firstNonBlank = (...candidates) => {
  * @param {string} [source.description]  the entity's own rich-text description
  */
 export function applyPageMetadata({ metaTitle, metaDescription, name, description } = {}) {
+    // A server render (docs/STOREFRONT_SSR.md) has no document: the HTML it lands in already carries
+    // this page's title and description from Laravel (MetaTag), the same values this writes.
+    if (typeof document === 'undefined') return;
+
     const fallback = nameWithStore(name);
+    const suffix = typeof location === 'undefined' ? '' : pageSuffix(location.pathname, location.search);
 
     const title = firstNonBlank(metaTitle, fallback);
-    if (title) document.title = title;
+    if (title) document.title = title + suffix;
 
     const content = firstNonBlank(metaDescription, () => summarise(description), fallback);
     if (!content) return;
@@ -167,5 +216,5 @@ export function applyPageMetadata({ metaTitle, metaDescription, name, descriptio
         el.name = 'description';
         document.head.appendChild(el);
     }
-    el.content = content;
+    el.content = content + suffix;
 }

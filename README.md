@@ -387,7 +387,9 @@ Drop a `theme-kit.config.json` next to your theme:
 }
 ```
 
-- **`zucConfig`** overrides any store-config key a theme reads.
+- **`zucConfig`** overrides any store-config key a theme reads. For example,
+  `"search_navigation": "more"` shows the "Load more" button on the search page,
+  which a store hides unless the merchant turns it on.
 - **`fixtureOrigin`** is where imagery is fetched from; `null` works fully offline
   against placeholders.
 - **`locale`** picks the active language. Per-theme translations are optional:

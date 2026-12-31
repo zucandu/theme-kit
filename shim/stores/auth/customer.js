@@ -26,6 +26,8 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
         const signedIn = !!localStorage.getItem(TOKEN_KEY);
         return {
             signedIn,
+            // Goes up on every sign-in and sign-out; the header search drops its open suggestions on a change.
+            tokenVersion: 0,
             customerInfo: signedIn ? CUSTOMER : null,
             profile: signedIn ? CUSTOMER : null,
         };
@@ -46,6 +48,7 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
         signIn() {
             localStorage.setItem(TOKEN_KEY, 'theme-kit-offline');
             this.signedIn = true;
+            this.tokenVersion++;
             this.customerInfo = CUSTOMER;
             this.profile = CUSTOMER;
         },
@@ -53,6 +56,7 @@ export const useAuthCustomerStore = defineStore('authCustomer', {
         clearCustomerAuth() {
             localStorage.removeItem(TOKEN_KEY);
             this.signedIn = false;
+            this.tokenVersion++;
             this.customerInfo = null;
             this.profile = null;
         },

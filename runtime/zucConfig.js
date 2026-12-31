@@ -98,6 +98,7 @@ export const defaultZucConfig = {
     return_access_minutes: "60",
     return_refund_outbound_shipping: "0",
     return_window_days: "",
+    search_navigation: "pages",
     shipping_cost_with_tax: "y",
     shipping_max_weight: "50",
     small_image_size: "60",
