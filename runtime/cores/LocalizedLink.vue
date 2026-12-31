@@ -1,4 +1,5 @@
 <script setup>
+import { fallbackHref } from '@/utils/storefrontSearchLocale.js';
 import { computed } from 'vue';
 import { useSettingsStore } from '@/stores/settings'
 const settingsStore = useSettingsStore();
@@ -7,6 +8,7 @@ const props = defineProps({
         type: [String, Object],
         required: true
     },
+    slugLocale: String,
     label: {
         type: String,
         default: 'Click here'
@@ -32,6 +34,10 @@ const normalizePath = (path) => {
         return '/'; // Return a default fallback
     }
 };
+
+const fallbackLink = computed(() => props.slugLocale
+    ? fallbackHref(props.to, props.slugLocale, settingsStore.selectedLanguage, zucConfig.default_language)
+    : null);
 
 const computedTo = computed(() => {
     const languagePrefix = settingsStore.languagePrefix;
@@ -65,7 +71,8 @@ const computedTo = computed(() => {
 </script>
 
 <template>
-    <router-link :to="computedTo">
+    <a v-if="fallbackLink" :href="fallbackLink"><slot>{{ label }}</slot></a>
+    <router-link v-else :to="computedTo">
         <slot>{{ label }}</slot>
     </router-link>
 </template>

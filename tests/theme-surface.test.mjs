@@ -15,6 +15,9 @@ const themeDir = resolve(process.env.ZUC_THEME_DIR || fileURLToPath(new URL('../
 const CORES = fileURLToPath(new URL('../runtime/cores', import.meta.url));
 const present = existsSync(join(themeDir, 'Storefront.vue')) && existsSync(join(themeDir, 'storefront'));
 
+/** The shim file behind an `@/...` import, written with or without its extension. */
+const shimFile = mod => (mod.endsWith('.js') ? [''] : ['.js', '/index.js']).map(s => join(SHIM, mod.slice(2) + s)).find(existsSync);
+
 async function walk(dir, out = []) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
         const path = join(dir, entry.name);
@@ -65,7 +68,7 @@ test('every name the theme imports from @/ is exported by the shim', { skip: !pr
     }
     try {
         for (const [mod, names] of await importedNames()) {
-            const file = ['.js', '/index.js'].map(s => join(SHIM, mod.slice(2) + s)).find(existsSync);
+            const file = shimFile(mod);
             if (!file) { problems.push(`${mod}: no shim module`); continue; }
             let exported;
             try { exported = await server.ssrLoadModule(file); } catch (e) { problems.push(`${mod}: does not load (${e.message})`); continue; }
@@ -128,7 +131,7 @@ test('every store member the theme and the cores read exists on the shim store',
                     for (const n of m[1].split(',').map(s => s.trim().split(/[\s:]/)[0]).filter(Boolean)) members.add(n);
                 }
                 if (!stores.has(mod)) {
-                    const loaded = await server.ssrLoadModule(join(SHIM, mod.slice(2) + '.js'));
+                    const loaded = await server.ssrLoadModule(shimFile(mod));
                     stores.set(mod, loaded);
                 }
                 const store = stores.get(mod)[factory]();
@@ -138,6 +141,28 @@ test('every store member the theme and the cores read exists on the shim store',
     } finally {
         if (!hadWindow) { delete globalThis.window; delete globalThis.location; delete globalThis.localStorage; delete globalThis.sessionStorage; }
         await server.close();
+    }
+    assert.deepEqual(problems, []);
+});
+
+// `const { localizedRoute } = useRedirect()` builds fine when the shim returns no such member, then throws in the browser.
+// The composables need a running app to call, so this reads their source: the name has to be in it.
+test('every member the theme takes from a composable is in the shim', { skip: !present && 'no theme folder (set ZUC_THEME_DIR)' }, async () => {
+    const problems = [];
+    for (const file of [join(themeDir, 'Storefront.vue'), ...await walk(join(themeDir, 'storefront')), ...await walk(CORES)]) {
+        const source = await readFile(file, 'utf8');
+        for (const [, names, mod] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](@\/composables\/[^'"]+)['"]/g)) {
+            const shim = shimFile(mod);
+            if (!shim) continue; // reported by the first test
+            const shimSource = await readFile(shim, 'utf8');
+            for (const composable of names.split(',').map(n => n.trim()).filter(Boolean)) {
+                for (const [, members] of source.matchAll(new RegExp(String.raw`const\s*\{([^}]*)\}\s*=\s*${composable}\s*\(`, 'g'))) {
+                    for (const name of members.replace(/\/\/.*$/gm, '').split(',').map(m => m.trim().split(/[\s:=]/)[0]).filter(Boolean)) {
+                        if (!new RegExp(String.raw`(?<![\w$])${name.replace('$', '\\$')}(?![\w$])`).test(shimSource)) problems.push(`${mod}: ${composable}() has no ${name} (used in ${file.split(/[\\/]/).pop()})`);
+                    }
+                }
+            }
+        }
     }
     assert.deepEqual(problems, []);
 });

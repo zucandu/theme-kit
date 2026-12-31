@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useHelpers } from '@/composables/useHelpers';
 import { useSettingsStore } from '@/stores/settings';
 import { themeGiftCardBoxes, useCheckoutGiftCards } from '@/composables/useCheckoutGiftCards';
@@ -26,6 +26,14 @@ const {
     code, loading, cards, error, holdMinutes, covered, amountDue, available, partialOnly, partialMethods, saleRestricted, saleNoMethod, applyCode, removeCard,
 } = useCheckoutGiftCards({ fallback: props.fallback });
 
+const codeInput = ref(null);
+const submitGiftCard = async () => {
+    const applied = await applyCode();
+    if (!applied && error.value) {
+        await nextTick();
+        codeInput.value?.focus();
+    }
+};
 // The store's own box waits a moment before it shows: a theme that draws the box itself mounts it right after checkout/init answers,
 // and the store's box must not flash above the payment area first.
 const settled = ref(!props.fallback);
@@ -42,9 +50,12 @@ const money = (value) => formatCurrency(Number(value), storeCurrency.value?.deci
 <template>
     <div v-if="visible" class="checkout-gift-cards text-gray-900 dark:text-gray-100" :class="{ 'mt-4': fallback }" data-testid="checkout-gift-cards">
         <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300" for="checkout-gift-card-code">{{ $t('Gift card') }}</label>
-        <form class="flex gap-2" @submit.prevent="applyCode">
+        <form class="flex gap-2" @submit.prevent="submitGiftCard">
             <input
                 id="checkout-gift-card-code"
+                ref="codeInput"
+                :aria-invalid="error ? 'true' : undefined"
+                :aria-describedby="error ? 'checkout-gift-card-error' : undefined"
                 v-model="code"
                 type="text"
                 inputmode="text"
@@ -60,10 +71,10 @@ const money = (value) => formatCurrency(Number(value), storeCurrency.value?.deci
                 class="px-4 py-2 text-sm font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 :disabled="loading || !code.trim()"
             >
-                {{ $t('Apply') }}
+                {{ $t('Apply gift card') }}
             </button>
         </form>
-        <p v-if="error" class="mt-2 text-sm text-red-700 dark:text-red-400" role="alert" data-testid="checkout-gift-cards-error">{{ error }}</p>
+        <p v-if="error" id="checkout-gift-card-error" class="mt-2 text-sm text-red-700 dark:text-red-400" role="alert" data-testid="checkout-gift-cards-error">{{ error }}</p>
 
         <ul v-if="cards.length" class="mt-3 space-y-2">
             <li v-for="card in cards" :key="card.handle" class="flex items-start justify-between gap-3 text-sm">

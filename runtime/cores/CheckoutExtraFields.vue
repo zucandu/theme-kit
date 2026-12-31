@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAuthCustomerStore } from '@/stores/auth/customer';
 import { useAccountBillingProfileStore } from '@/stores/accountBillingProfile';
 
@@ -54,25 +54,56 @@ const department = computed({
     set: (value) => setKey('department', value),
 });
 
-// A guest has no profile (the endpoint refuses them), so nothing is read for one.
-onMounted(async () => {
-    if (customerStore.isGuest || !customerStore.profile?.id) return;
-    // A read left by an earlier visit is not this one's: the department fill below waits for this load.
-    billingProfileStore.loaded = false;
-    await billingProfileStore.load();
-    if (billingProfileStore.loaded && billingProfileStore.requirePo) emit('require-po');
+const isRegistered = computed(() => !customerStore.isGuest && Boolean(customerStore.profile?.id));
+const mounted = ref(false);
+let loadGeneration = 0;
+let loadedForCustomerId = null;
+
+// A guest (or an unauthenticated shopper whose profile is still null) has no billing profile (the endpoint refuses them),
+// so nothing is read for one. Watch the profile id after mount rather than reading once in onMounted: themes that mount this
+// component in a persistent checkout sidebar do so before Checkout finishes `fetchCustomerInfo()`, which otherwise misses
+// a signed-in institutional account's `requirePo` and `department` pre-fill entirely.
+onMounted(() => {
+    mounted.value = true;
 });
+onBeforeUnmount(() => {
+    loadGeneration += 1;
+});
+watch(
+    () => [mounted.value, customerStore.isGuest, customerStore.profile?.id ?? null],
+    async ([isMounted, isGuest, customerId]) => {
+        if (!isMounted) return;
+        if (isGuest || !customerId) {
+            loadGeneration += 1;
+            loadedForCustomerId = null;
+            billingProfileStore.loaded = false;
+            billingProfileStore.requirePo = false;
+            return;
+        }
+        if (customerId === loadedForCustomerId && billingProfileStore.loaded) return;
+        const ticket = ++loadGeneration;
+        loadedForCustomerId = customerId;
+        // A read left by an earlier visit is not this one's: the department fill below waits for this load.
+        billingProfileStore.loaded = false;
+        billingProfileStore.requirePo = false;
+        await billingProfileStore.load();
+        if (ticket !== loadGeneration) return;
+        if (billingProfileStore.loaded && billingProfileStore.requirePo) emit('require-po');
+    },
+    { immediate: true },
+);
 // Filled once BOTH the form's load and the profile read are in: the form's load replaces its data with the saved selections, which
 // would wipe an earlier fill. Only a department the shopper never touched (undefined) is filled, so one they cleared stays cleared.
 watch(
     () => [props.ready, billingProfileStore.loaded],
     ([ready, loaded]) => {
         const fill = billingProfileStore.profile?.department;
-        if (ready && loaded && fill && props.modelValue.department === undefined) setKey('department', fill);
-    }
+        if (isRegistered.value && ready && loaded && fill && props.modelValue.department === undefined) setKey('department', fill);
+    },
+    { immediate: true },
 );
 
-const poRequired = computed(() => !customerStore.isGuest && billingProfileStore.requirePo);
+const poRequired = computed(() => isRegistered.value && billingProfileStore.requirePo);
 const poMissing = computed(() => poRequired.value && !String(props.modelValue.po_number || '').trim());
 </script>
 
@@ -87,8 +118,8 @@ const poMissing = computed(() => poRequired.value && !String(props.modelValue.po
         <p id="checkout-po-hint" class="mb-4 text-xs min-h-4" :class="poMissing ? errorClass : hintClass">
             <template v-if="poMissing">{{ $t('Please enter your purchase order (PO) number to place this order.') }}</template>
         </p>
-        <label v-if="!customerStore.isGuest" for="checkout-department" :class="labelClass">{{ $t('Department') }}</label>
-        <input v-if="!customerStore.isGuest" id="checkout-department" v-model="department" type="text" maxlength="128" autocomplete="off"
+        <label v-if="isRegistered" for="checkout-department" :class="labelClass">{{ $t('Department') }}</label>
+        <input v-if="isRegistered" id="checkout-department" v-model="department" type="text" maxlength="128" autocomplete="off"
             :class="[inputClass, 'mb-4']"
             :placeholder="$t('Optional')" />
     </div>

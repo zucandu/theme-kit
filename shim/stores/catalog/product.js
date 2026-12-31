@@ -26,6 +26,7 @@ import reviews from '../../../fixtures/product-reviews.json';
 import crossSells from '../../../fixtures/product-cross-sells.json';
 import upSells from '../../../fixtures/product-up-sells.json';
 import adjacent from '../../../fixtures/product-adjacent.json';
+import search from '../../../fixtures/search-result.json';
 
 const CHILDREN = productDetails.product.children ?? [];
 
@@ -152,6 +153,8 @@ export const useProductStore = defineStore('product', {
         async fetchCrossSells() { return crossSells; },
         async fetchUpSells() { return upSells; },
         async fetchAdjacentProducts() { return adjacent; },
+        // The header's search suggestions: the same rows whatever is typed, as many as a store sends.
+        async predictProducts() { return search.paginator.data.slice(0, 10); },
         async addReview() {
             announce('Submit product review');
             return { data: {} };

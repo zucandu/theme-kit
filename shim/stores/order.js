@@ -122,6 +122,8 @@ export const useOrderStore = defineStore('order', {
         prefilledAddress: null,
         giftCardQuote: null,
         checkoutDraftId: 'theme-kit-draft',
+        // Set on a store while a payment is being confirmed. No payment is ever in progress here.
+        paymentInFlight: false,
 
         checkoutShippingMethods: checkout.shipping_methods,
         checkoutPaymentMethods: checkout.payment_methods,

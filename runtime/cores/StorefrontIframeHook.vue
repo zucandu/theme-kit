@@ -189,6 +189,9 @@ const applyOverlayGeometry = (msg) => {
     }
 };
 
+// The hook points that sit on a page about one order (StorefrontHookController::ORDER_HOOK_POINT_PREFIXES).
+const ORDER_HOOK_POINT = /^storefront_(order_success|account_order|track_order)_/;
+
 /**
  * Ask the server for a signed embed URL.
  *
@@ -219,7 +222,11 @@ const fetchSignedUrl = async (path = null, options = {}) => {
     // tracking embed silently goes blank. The order reference is that page's
     // credential; forwarding it here works no matter which copy of the page the
     // store has.
-    if (route?.params?.ref && !params.has('reference')) {
+    //
+    // T101.808: only for a hook placed on an order page. The server decides the same thing from the
+    // hook's own `hook_point` and signs no order for any other hook, so this keeps the page's
+    // credential out of the request for the overlay, the footer and the rest rather than relying on it.
+    if (route?.params?.ref && !params.has('reference') && ORDER_HOOK_POINT.test(String(props.hook?.hook_point || props.hookPoint || ''))) {
         params.set('reference', route.params.ref);
     }
 
@@ -773,7 +780,7 @@ const handleApplyDiscount = async (msg) => {
     }
 
     const input = msg.input && typeof msg.input === 'object' ? msg.input : {};
-    if (bridgeBusy.value) { reply({ type: 'zuc:discount-applied', ok: false, module, error: 'busy' }); return; }
+    if (bridgeBusy.value || orderStore.paymentInFlight) { reply({ type: 'zuc:discount-applied', ok: false, module, error: 'busy' }); return; }
     bridgeBusy.value = true;
     try {
         const ok = await orderStore.applyAppDiscount(module, input);
@@ -795,7 +802,7 @@ const handleRemoveDiscount = async (msg) => {
         return;
     }
 
-    if (bridgeBusy.value) { reply({ type: 'zuc:discount-removed', ok: false, module, error: 'busy' }); return; }
+    if (bridgeBusy.value || orderStore.paymentInFlight) { reply({ type: 'zuc:discount-removed', ok: false, module, error: 'busy' }); return; }
     bridgeBusy.value = true;
     try {
         const ok = await orderStore.removeAppDiscount(module);
@@ -826,11 +833,17 @@ const handleClaimGift = async (msg) => {
     // never reaches a cart write, because v3 takes the product list from the app's
     // signed answer and nothing else.
     const input = msg.input && typeof msg.input === 'object' ? msg.input : {};
-    if (bridgeBusy.value) { reply({ type: 'zuc:gift-claimed', ok: false, module, error: 'busy' }); return; }
+    if (bridgeBusy.value || orderStore.paymentInFlight) { reply({ type: 'zuc:gift-claimed', ok: false, module, error: 'busy' }); return; }
     bridgeBusy.value = true;
     try {
-        const ok = await orderStore.claimAppGift(module, input);
-        reply({ type: 'zuc:gift-claimed', ok, module });
+        // T101.810: `ok` only says the store took the request. What the cart holds afterwards rides along when the server says
+        // it (a store that does not yet send it leaves the keys out, and the app reads `ok` alone as before).
+        let answer = {};
+        const ok = await orderStore.claimAppGift(module, input, data => { answer = data || {}; });
+        const outcome = typeof answer.gift_in_cart === 'boolean'
+            ? { gift_in_cart: answer.gift_in_cart, gift_placed: answer.gift_placed === true, gift_reason: typeof answer.gift_reason === 'string' ? answer.gift_reason : null }
+            : {};
+        reply({ type: 'zuc:gift-claimed', ok, module, ...outcome });
     } catch { reply({ type: 'zuc:gift-claimed', ok: false, module, error: 'unconfirmed' }); }
     finally { bridgeBusy.value = false; }
 };
